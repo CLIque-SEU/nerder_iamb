@@ -63,7 +63,8 @@ where
 
 /// The completion menu that's currently shown, if any.
 fn open_menu<H: MenuHost>(host: &H) -> Option<CompletionList> {
-    host.completions().filter(|list| matches!(list.display, CompletionDisplay::List))
+    host.completions()
+        .filter(|list| matches!(list.display, CompletionDisplay::List))
 }
 
 /// Recompute the candidates for the text before the cursor, and show them without selecting one.

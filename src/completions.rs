@@ -2,10 +2,10 @@
 
 use matrix_sdk::ruma::RoomId;
 use modalkit::editing::completion::{Completer, CompletionMap, complete_path};
-use nucleo_matcher::pattern::{Atom, AtomKind, CaseMatching, Normalization};
-use nucleo_matcher::{Config, Matcher, Utf32Str};
 use modalkit::editing::cursor::Cursor;
 use modalkit::env::vim::command::CommandDescription;
+use nucleo_matcher::pattern::{Atom, AtomKind, CaseMatching, Normalization};
+use nucleo_matcher::{Config, Matcher, Utf32Str};
 
 use crate::base::MATRIX_ID_WORD;
 use crate::prelude::*;
