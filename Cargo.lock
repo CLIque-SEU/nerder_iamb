@@ -1634,6 +1634,7 @@ dependencies = [
 [[package]]
 name = "editor-types"
 version = "0.0.7"
+source = "git+https://github.com/CLIque-SEU/modalkit?branch=iamb%2Ffuzzy-completion#c28e89d5a256148f157384128adbdb43baadd6d2"
 dependencies = [
  "anyhow",
  "bitflags 2.13.2",
@@ -1647,6 +1648,7 @@ dependencies = [
 [[package]]
 name = "editor-types-macros"
 version = "0.0.7"
+source = "git+https://github.com/CLIque-SEU/modalkit?branch=iamb%2Ffuzzy-completion#c28e89d5a256148f157384128adbdb43baadd6d2"
 dependencies = [
  "editor-types-parser",
  "proc-macro2",
@@ -1657,6 +1659,7 @@ dependencies = [
 [[package]]
 name = "editor-types-parser"
 version = "0.0.7"
+source = "git+https://github.com/CLIque-SEU/modalkit?branch=iamb%2Ffuzzy-completion#c28e89d5a256148f157384128adbdb43baadd6d2"
 dependencies = [
  "logos",
  "pomelo",
@@ -3088,6 +3091,7 @@ dependencies = [
 [[package]]
 name = "keybindings"
 version = "0.0.4"
+source = "git+https://github.com/CLIque-SEU/modalkit?branch=iamb%2Ffuzzy-completion#c28e89d5a256148f157384128adbdb43baadd6d2"
 dependencies = [
  "textwrap",
  "unicode-segmentation",
@@ -3856,6 +3860,7 @@ dependencies = [
 [[package]]
 name = "modalkit"
 version = "0.0.32"
+source = "git+https://github.com/CLIque-SEU/modalkit?branch=iamb%2Ffuzzy-completion#c28e89d5a256148f157384128adbdb43baadd6d2"
 dependencies = [
  "anyhow",
  "anymap2",
@@ -3879,6 +3884,7 @@ dependencies = [
 [[package]]
 name = "modalkit-ratatui"
 version = "0.0.32"
+source = "git+https://github.com/CLIque-SEU/modalkit?branch=iamb%2Ffuzzy-completion#c28e89d5a256148f157384128adbdb43baadd6d2"
 dependencies = [
  "crossterm 0.29.0",
  "enum-map",
