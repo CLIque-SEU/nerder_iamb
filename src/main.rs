@@ -61,6 +61,7 @@ use crate::worker::{ClientWorker, LoginStyle, create_room};
 
 mod base;
 mod commands;
+mod completion_menu;
 mod completions;
 mod config;
 mod keybindings;
@@ -477,12 +478,22 @@ impl Application {
         ctx: ProgramContext,
         store: &mut ProgramStore,
     ) -> IambResult<EditInfo> {
+        completion_menu::before_action(&action, store);
+
         let info = match action {
             // Do nothing.
             Action::NoOp => None,
 
             Action::Editor(act) => {
-                match self.screen.editor_command(&act, &ctx, store) {
+                if completion_menu::is_newline(&act) &&
+                    completion_menu::enter(&mut self.screen, &ctx, store)?
+                {
+                    return Ok(None);
+                }
+
+                let refilter = completion_menu::should_refilter(&self.screen, &act, store);
+
+                let info = match self.screen.editor_command(&act, &ctx, store) {
                     Ok(info) => info,
                     Err(EditError::WrongBuffer(content)) if act.is_switchable(&ctx) => {
                         // Switch to the right window.
@@ -498,7 +509,13 @@ impl Application {
                         }
                     },
                     Err(err) => return Err(err.into()),
+                };
+
+                if refilter {
+                    completion_menu::refilter(&mut self.screen, &act, &ctx, store)?;
                 }
+
+                info
             },
 
             // Simple delegations.
@@ -538,6 +555,12 @@ impl Application {
 
             // Actions that create more Actions.
             Action::Prompt(act) => {
+                if act == PromptAction::Submit &&
+                    completion_menu::enter(&mut self.screen, &ctx, store)?
+                {
+                    return Ok(None);
+                }
+
                 let acts = self.screen.prompt(&act, &ctx, store)?;
                 self.action_prepend(acts);
 
@@ -616,6 +639,10 @@ impl Application {
                 self.screen.current_window_mut()?.focus_toggle();
 
                 None
+            },
+
+            IambAction::CompletionMenu(act) => {
+                completion_menu::menu_command(&mut self.screen, &act, &ctx, store)?
             },
 
             IambAction::Homeserver(act) => {

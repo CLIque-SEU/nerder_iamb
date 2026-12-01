@@ -709,6 +709,21 @@ pub enum KeysAction {
     Import(String, String),
 }
 
+/// Keys for driving the pop-up completion menu.
+///
+/// See [the completion_menu module][crate::completion_menu] for how these behave.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CompletionMenuAction {
+    /// Open the menu, or select the next candidate.
+    Next,
+
+    /// Open the menu, or select the previous candidate.
+    Previous,
+
+    /// Close the menu, restoring the original text.
+    Cancel,
+}
+
 /// An action that the main program loop should execute.
 ///
 /// See [the commands module][super::commands] for where these are usually created.
@@ -752,6 +767,9 @@ pub enum IambAction {
 
     /// Toggle the focus within the focused room.
     ToggleScrollbackFocus,
+
+    /// Open or move through the pop-up completion menu.
+    CompletionMenu(CompletionMenuAction),
 
     /// Change the current theme.
     ChangeTheme(String),
@@ -797,6 +815,18 @@ impl From<JoinAction> for IambAction {
     }
 }
 
+impl From<CompletionMenuAction> for IambAction {
+    fn from(act: CompletionMenuAction) -> Self {
+        IambAction::CompletionMenu(act)
+    }
+}
+
+impl From<CompletionMenuAction> for ProgramAction {
+    fn from(act: CompletionMenuAction) -> Self {
+        IambAction::from(act).into()
+    }
+}
+
 impl From<SendAction> for IambAction {
     fn from(act: SendAction) -> Self {
         IambAction::Send(act)
@@ -823,6 +853,7 @@ impl ApplicationAction for IambAction {
             IambAction::Send(..) => SequenceStatus::Break,
             IambAction::Timeline(..) => SequenceStatus::Break,
             IambAction::ToggleScrollbackFocus => SequenceStatus::Break,
+            IambAction::CompletionMenu(..) => SequenceStatus::Ignore,
             IambAction::Verify(..) => SequenceStatus::Break,
             IambAction::VerifyRequest(..) => SequenceStatus::Break,
             IambAction::Recover(..) => SequenceStatus::Break,
@@ -843,6 +874,7 @@ impl ApplicationAction for IambAction {
             IambAction::Send(..) => SequenceStatus::Atom,
             IambAction::Timeline(..) => SequenceStatus::Atom,
             IambAction::ToggleScrollbackFocus => SequenceStatus::Atom,
+            IambAction::CompletionMenu(..) => SequenceStatus::Ignore,
             IambAction::Verify(..) => SequenceStatus::Atom,
             IambAction::VerifyRequest(..) => SequenceStatus::Atom,
             IambAction::Recover(..) => SequenceStatus::Atom,
@@ -863,6 +895,7 @@ impl ApplicationAction for IambAction {
             IambAction::Send(..) => SequenceStatus::Ignore,
             IambAction::Timeline(..) => SequenceStatus::Ignore,
             IambAction::ToggleScrollbackFocus => SequenceStatus::Ignore,
+            IambAction::CompletionMenu(..) => SequenceStatus::Ignore,
             IambAction::Verify(..) => SequenceStatus::Ignore,
             IambAction::VerifyRequest(..) => SequenceStatus::Ignore,
             IambAction::Recover(..) => SequenceStatus::Ignore,
@@ -883,6 +916,7 @@ impl ApplicationAction for IambAction {
             IambAction::OpenLink(..) => false,
             IambAction::Timeline(..) => false,
             IambAction::ToggleScrollbackFocus => false,
+            IambAction::CompletionMenu(..) => false,
             IambAction::Verify(..) => false,
             IambAction::VerifyRequest(..) => false,
             IambAction::Recover(..) => false,
@@ -1356,24 +1390,22 @@ impl DisplayNameStore {
         // spec says to mention with display name in anchor text
         let mut users: BTreeSet<_> = self
             .by_names
-            .complete(prefix.strip_prefix('@').unwrap_or(prefix))
-            .into_iter()
-            .flat_map(|name| {
-                let users = self.by_names.get(&name).unwrap();
+            .iter()
+            .flat_map(|(name, users)| {
                 users.active.iter().map(move |id| format!("[{name}][{}]", id))
             })
             .collect();
 
-        users.extend(self.by_ids.complete(prefix).into_iter().map(|id| {
-            let name = self
-                .by_ids
-                .get(&id)
-                .and_then(|(name, _)| name.as_deref())
-                .unwrap_or(id.as_str());
+        users.extend(self.by_ids.iter().map(|(id, (name, _))| {
+            let name = name.as_deref().unwrap_or(id.as_str());
             format!("[{}][{}]", name, id)
         }));
 
-        users.into_iter().collect()
+        // Match against both the display name and the user ID. The leading `@` is dropped so
+        // that `@张` can match a display name starting with `张`, which comes before the `@` of
+        // the user ID in the candidate.
+        let query = prefix.strip_prefix('@').unwrap_or(prefix);
+        crate::completions::fuzzy_filter(query, users)
     }
 }
 
@@ -2630,6 +2662,12 @@ pub struct ChatStore {
 
     /// Notifications that should be dismissed when the user opens the room.
     pub open_notifications: HashMap<OwnedRoomId, Vec<NotificationHandle>>,
+
+    /// While typing narrows down the completion menu, the length of the text being completed.
+    ///
+    /// This keeps the menu following along even while nothing matches, so that deleting the
+    /// extra characters brings the candidates back.
+    pub completion_query: Option<usize>,
 }
 
 impl ChatStore {
@@ -2660,6 +2698,7 @@ impl ChatStore {
             draw_error: None,
             focused: true,
             open_notifications: Default::default(),
+            completion_query: None,
         };
 
         Ok(store)

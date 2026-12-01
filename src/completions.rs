@@ -1,7 +1,9 @@
 //! Tab completions for iamb
 
 use matrix_sdk::ruma::RoomId;
-use modalkit::editing::completion::{Completer, complete_path};
+use modalkit::editing::completion::{Completer, CompletionMap, complete_path};
+use nucleo_matcher::pattern::{Atom, AtomKind, CaseMatching, Normalization};
+use nucleo_matcher::{Config, Matcher, Utf32Str};
 use modalkit::editing::cursor::Cursor;
 use modalkit::env::vim::command::CommandDescription;
 
@@ -250,57 +252,92 @@ mod parse {
 }
 
 /// Tab completion for user IDs.
+/// Filter and sort candidates by how well they fuzzy match `query`, like fzf does.
+///
+/// The characters of `query` need to appear in order in a candidate, but not necessarily next to
+/// each other, so `"urds"` matches `"unreads"`. Matches at the start of a candidate or of a word
+/// rank higher, and matching ignores case unless `query` contains an uppercase letter. An empty
+/// query keeps all of the candidates in their original order.
+pub fn fuzzy_filter<T, I>(query: &str, candidates: I) -> Vec<String>
+where
+    T: Into<String>,
+    I: IntoIterator<Item = T>,
+{
+    let candidates = candidates.into_iter().map(Into::into);
+
+    if query.is_empty() {
+        return candidates.collect();
+    }
+
+    let atom = Atom::new(query, CaseMatching::Smart, Normalization::Smart, AtomKind::Fuzzy, false);
+    let mut config = Config::DEFAULT;
+    config.prefer_prefix = true;
+    let mut matcher = Matcher::new(config);
+    let mut buf = Vec::new();
+
+    let mut scored = candidates
+        .filter_map(|c| {
+            let score = atom.score(Utf32Str::new(&c, &mut buf), &mut matcher)?;
+            Some((c, score))
+        })
+        .collect::<Vec<_>>();
+
+    // Like fzf, break ties by preferring shorter candidates. The sort is stable, so candidates
+    // that are still tied keep their original order.
+    scored.sort_by_key(|(c, score)| (std::cmp::Reverse(*score), c.chars().count()));
+    scored.into_iter().map(|(c, _)| c).collect()
+}
+
+/// All of the keys in a [CompletionMap], as strings.
+///
+/// (`CompletionMap::complete("")` can't be used for this, since it returns nothing.)
+pub fn all_keys<K, V>(map: &CompletionMap<K, V>) -> impl Iterator<Item = String> + '_
+where
+    K: AsRef<str> + Clone + Eq,
+{
+    map.iter().map(|(k, _)| k.as_ref().to_string())
+}
+
+/// Remove duplicates, keeping the first occurrence of each candidate.
+fn dedup(candidates: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    candidates.into_iter().filter(|c| seen.insert(c.clone())).collect()
+}
+
 fn complete_users(input: &str, store: &ChatStore) -> Vec<String> {
-    store
-        .presences
-        .complete(input)
-        .into_iter()
-        .map(|i| i.to_string())
-        .collect()
+    fuzzy_filter(input, all_keys(&store.presences))
 }
 
 /// Tab completion for Matrix identifiers (usernames, room aliases, etc.)
 fn complete_matrix_names(input: &str, store: &ChatStore) -> Vec<String> {
-    let list = store.aliases.complete(input);
-    if !list.is_empty() {
-        return list.into_iter().map(|i| i.to_string()).collect();
-    }
+    let aliases = all_keys(&store.aliases);
+    let users = all_keys(&store.presences);
+    let rooms = all_keys(&store.rooms);
 
-    let list = store.presences.complete(input);
-    if !list.is_empty() {
-        return list.into_iter().map(|i| i.to_string()).collect();
-    }
-
-    store.rooms.complete(input).into_iter().map(|i| i.to_string()).collect()
+    fuzzy_filter(input, dedup(aliases.chain(users).chain(rooms)))
 }
 
 /// Tab completion for known room aliases and ids.
 fn complete_room_alias_or_id(input: &str, store: &ChatStore) -> Vec<String> {
-    let list = store.aliases.complete(input);
-    if !list.is_empty() {
-        return list.into_iter().map(|i| i.to_string()).collect();
-    }
+    let aliases = all_keys(&store.aliases);
+    let rooms = all_keys(&store.rooms);
 
-    store.rooms.complete(input).into_iter().map(|i| i.to_string()).collect()
+    fuzzy_filter(input, dedup(aliases.chain(rooms)))
 }
 
 /// Tab completion for open verification requests
 fn complete_verification(input: &str, store: &ChatStore) -> Vec<String> {
-    store.verifications.complete(input)
+    fuzzy_filter(input, all_keys(&store.verifications))
 }
 
 /// Tab completion for Emoji shortcode names.
 fn complete_emoji(input: &str, store: &ChatStore) -> Vec<String> {
-    store.emojis.complete(input)
+    fuzzy_filter(input, all_keys(&store.emojis))
 }
 
 /// Tab completion for compile-time known strings
 fn complete_choices(input: &str, options: &[&'static str]) -> Vec<String> {
-    options
-        .iter()
-        .filter(|opt| opt.starts_with(input))
-        .map(|opt| opt.to_string())
-        .collect()
+    fuzzy_filter(input, options.iter().copied())
 }
 
 /// Tab completion for vim-like options
@@ -405,7 +442,7 @@ fn complete_iamb_self(args: Vec<String>) -> Vec<String> {
 /// Tab completion for `:unreads`
 fn complete_iamb_unreads(args: Vec<String>) -> Vec<String> {
     match args.len() {
-        1 if "clear".starts_with(&args[0]) => vec!["clear".to_string()],
+        1 => complete_choices(&args[0], &["clear"]),
         _ => vec![],
     }
 }
@@ -545,7 +582,7 @@ fn complete_iamb_space(args: Vec<String>, store: &ChatStore) -> Vec<String> {
 /// Tab completion for `:theme`
 fn complete_iamb_theme(args: Vec<String>, store: &ChatStore) -> Vec<String> {
     if args.len() == 1 {
-        store.settings.themes.complete(&args[0])
+        fuzzy_filter(&args[0], all_keys(&store.settings.themes))
     } else {
         vec![]
     }
@@ -554,7 +591,7 @@ fn complete_iamb_theme(args: Vec<String>, store: &ChatStore) -> Vec<String> {
 /// Tab completion for `:spaces`
 fn complete_iamb_spaces(args: Vec<String>) -> Vec<String> {
     match args.len() {
-        1 if "toplevel".starts_with(&args[0]) => vec!["toplevel".to_string()],
+        1 => complete_choices(&args[0], &["toplevel"]),
         _ => vec![],
     }
 }
@@ -563,7 +600,7 @@ fn complete_iamb_spaces(args: Vec<String>) -> Vec<String> {
 fn complete_iamb_logout(args: Vec<String>, store: &ChatStore) -> Vec<String> {
     let id = store.settings.user_id.as_str();
     match args.len() {
-        1 if id.starts_with(&args[0]) => vec![id.to_string()],
+        1 => fuzzy_filter(&args[0], [id]),
         _ => vec![],
     }
 }
@@ -694,11 +731,10 @@ fn complete_cmdname(
 ) -> Vec<String> {
     // Complete command name and set cursor position.
     let _ = text.get_prefix_word_mut(cursor, &WordStyle::Little);
-    let mut comps = store.cmds.complete_name(desc.command.as_str());
+    let names = store.cmds.complete_name("");
+    let aliases = store.cmds.complete_aliases("");
 
-    comps.extend(store.cmds.complete_aliases(desc.command.as_str()));
-
-    comps
+    fuzzy_filter(desc.command.as_str(), dedup(names.into_iter().chain(aliases)))
 }
 
 /// Tab completion for commands.
@@ -753,9 +789,9 @@ fn complete_msgbar(
                 *cursor = bracket_cursor;
             }
 
-            store
-                .aliases
-                .complete(id.as_ref())
+            let aliases = all_keys(&store.aliases);
+
+            fuzzy_filter(id.as_ref(), aliases)
                 .into_iter()
                 .map(|i| format!("[{}]", i))
                 .collect()
@@ -767,9 +803,9 @@ fn complete_msgbar(
                 *cursor = bracket_cursor;
             }
 
-            store
-                .rooms
-                .complete(id.as_ref())
+            let rooms = all_keys(&store.rooms);
+
+            fuzzy_filter(id.as_ref(), rooms)
                 .into_iter()
                 .map(|i| format!("[{}]", i))
                 .collect()
@@ -777,7 +813,7 @@ fn complete_msgbar(
 
         // Complete Emoji shortcodes.
         Some(':') => {
-            let list = store.emojis.complete(&id[1..]);
+            let list = fuzzy_filter(&id[1..], all_keys(&store.emojis));
             let iter = list.into_iter().take(200).map(|s| format!(":{s}:"));
 
             return iter.collect();
@@ -858,7 +894,9 @@ pub mod tests {
         let text = EditRope::from("going for a walk :walk ");
         let mut cursor = Cursor::new(0, 22);
         let res = complete_msgbar(&text, &mut cursor, &mut store, &room_id);
-        assert_eq!(res, vec![":walking:", ":walking_man:", ":walking_woman:"]);
+        // Prefix matches come first, followed by fuzzy matches (w-a-l-k in order).
+        assert_eq!(res[..3], [":walking:", ":walking_man:", ":walking_woman:"]);
+        assert!(res[3..].contains(&":woman_health_worker:".to_string()), "{res:?}");
         assert_eq!(cursor, Cursor::new(0, 17));
 
         // Complete user identifier:
@@ -881,6 +919,47 @@ pub mod tests {
         let res = complete_msgbar(&text, &mut cursor, &mut store, &room_id);
         assert_eq!(res, vec!["[#room1:example.com]"]);
         assert_eq!(cursor, Cursor::new(0, 4));
+    }
+
+    #[test]
+    fn test_fuzzy_filter() {
+        let items = ["reply", "replied", "redact", "unreads", "Rooms"];
+
+        // An empty query keeps everything in order.
+        assert_eq!(fuzzy_filter("", items), items);
+
+        // Characters only need to appear in order.
+        assert_eq!(fuzzy_filter("urds", items), ["unreads"]);
+        assert_eq!(fuzzy_filter("xyz", items), Vec::<String>::new());
+
+        // Prefix matches rank first, and shorter candidates win ties.
+        assert_eq!(fuzzy_filter("repl", items), ["reply", "replied"]);
+        assert_eq!(fuzzy_filter("re", items)[..3], ["reply", "redact", "replied"]);
+
+        // Lowercase queries ignore case, while uppercase ones don't.
+        assert_eq!(fuzzy_filter("roo", items), ["Rooms"]);
+        assert_eq!(fuzzy_filter("Roo", items), ["Rooms"]);
+        assert_eq!(fuzzy_filter("rOo", items), Vec::<String>::new());
+
+        // Non-ASCII text works too.
+        assert_eq!(fuzzy_filter("张", ["李四", "张三"]), ["张三"]);
+    }
+
+    #[tokio::test]
+    async fn test_complete_mention_fuzzy() {
+        let store = mock_store().await;
+        let mut store = store.application;
+        let info = store.rooms.get_or_default(TEST_ROOM1_ID.clone());
+
+        let all = info.display_names.complete_mention("@");
+        assert!(all.contains(&"[User 2][@user2:example.com]".to_string()), "{all:?}");
+
+        // Match on the user ID or display name, with gaps.
+        let res = info.display_names.complete_mention("@sr2");
+        assert_eq!(res, ["[User 2][@user2:example.com]"]);
+
+        let res = info.display_names.complete_mention("@User 2");
+        assert_eq!(res[0], "[User 2][@user2:example.com]");
     }
 
     #[tokio::test]

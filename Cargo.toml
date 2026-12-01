@@ -73,6 +73,7 @@ unicode-width = "0.2"
 url = {version = "2.5.8", features = ["serde"]}
 percent-encoding = "2.3.2"
 xdg = "3.0.0"
+nucleo-matcher = "0.3.1"
 
 [dependencies.comrak]
 version = "0.55.0"
@@ -182,3 +183,8 @@ assets = [
     { source = "docs/iamb.svg", dest = "assets/iamb.svg", mode = "644"},
     { source = "docs/iamb.metainfo.xml", dest = "assets/iamb.metainfo.xml", mode = "644"},
 ]
+
+# Local modalkit with `ScreenState::get_completions()` (needed for the completion menu).
+[patch.crates-io]
+modalkit = { path = "../modalkit/crates/modalkit" }
+modalkit-ratatui = { path = "../modalkit/crates/modalkit-ratatui" }

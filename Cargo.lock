@@ -1634,8 +1634,6 @@ dependencies = [
 [[package]]
 name = "editor-types"
 version = "0.0.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f674ce4e9257322235aba6dfef5001601a392d4d6a55ce5fee0b2f6ccc59f939"
 dependencies = [
  "anyhow",
  "bitflags 2.13.2",
@@ -1649,8 +1647,6 @@ dependencies = [
 [[package]]
 name = "editor-types-macros"
 version = "0.0.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "edea356fa2bc1811afa475bdcca520fcfbdd364da11b1aaa98a8a959d19fa599"
 dependencies = [
  "editor-types-parser",
  "proc-macro2",
@@ -1661,8 +1657,6 @@ dependencies = [
 [[package]]
 name = "editor-types-parser"
 version = "0.0.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "866198f9356c6a256e272da4ff2c8305c0f2e2d5608a6e0e0b1416e67e1cca9e"
 dependencies = [
  "logos",
  "pomelo",
@@ -2578,6 +2572,7 @@ dependencies = [
  "modalkit-ratatui",
  "nom 8.0.0",
  "notify-rust",
+ "nucleo-matcher",
  "open",
  "palette",
  "percent-encoding",
@@ -3093,8 +3088,6 @@ dependencies = [
 [[package]]
 name = "keybindings"
 version = "0.0.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f5564033f75e66cfccdf9c33a8a409749d630b8cb3f7fe4c2991999229a0b64d"
 dependencies = [
  "textwrap",
  "unicode-segmentation",
@@ -3863,8 +3856,6 @@ dependencies = [
 [[package]]
 name = "modalkit"
 version = "0.0.32"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b65714e623849687ac7730864ca2e5ec08265f0e4666bb51a23c8ebe604cfce"
 dependencies = [
  "anyhow",
  "anymap2",
@@ -3888,8 +3879,6 @@ dependencies = [
 [[package]]
 name = "modalkit-ratatui"
 version = "0.0.32"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "40ef715586403fb4ff1fccf77ef0742940d39abe24bf5f653a2586376edaefc6"
 dependencies = [
  "crossterm 0.29.0",
  "enum-map",
@@ -4007,6 +3996,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "nucleo-matcher"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bf33f538733d1a5a3494b836ba913207f14d9d4a1d3cd67030c5061bdd2cac85"
+dependencies = [
+ "memchr",
+ "unicode-segmentation",
 ]
 
 [[package]]

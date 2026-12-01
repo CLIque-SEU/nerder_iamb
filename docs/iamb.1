@@ -441,6 +441,43 @@ Produces no effect in
 but will display aliens from Space Invaders in Matrix clients that support doing so.
 .El
 
+.Sh "TAB COMPLETION"
+In the command bar, and while typing a message, pressing
+.Sy <Tab>
+completes the word before the cursor: command names and arguments in the command bar, and
+user mentions
+.Pq Sy @ ,
+room aliases
+.Pq Sy # ,
+room identifiers
+.Pq Sy \&!
+and Emoji shortcodes
+.Pq Sy \&:
+in messages.
+Candidates are matched like
+.Xr fzf 1
+does: the typed characters need to appear in order, but not next to each other, so
+.Dq urds
+matches
+.Dq unreads .
+Matching ignores case unless an uppercase letter is typed.
+.Bl -tag -width Ds
+.It Sy <Tab>
+Show a menu of candidates, sorted by how well they match, without changing the text.
+If there is only one candidate, it is completed right away.
+Keep typing to narrow the menu down.
+In a message, pressing
+.Sy <Tab>
+when there is nothing to complete types a tab character.
+.It Sy <Tab> , Sy <S-Tab>
+While the menu is shown, select the next or previous candidate.
+.It Sy <Enter>
+Accept the selected candidate, or the first one if none is selected.
+In a message, this does not send it; in the command bar, the command then runs.
+.It Sy <Esc>
+Close the menu and restore the text that was typed, and then leave Insert mode as usual.
+.El
+
 .Sh "ENVIRONMENT"
 The behaviour of
 .Nm

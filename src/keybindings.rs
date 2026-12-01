@@ -8,7 +8,7 @@ use modalkit::env::vim::VimMode;
 use modalkit::env::vim::keybindings::{InputStep, VimBindings};
 use modalkit::keybindings::{EdgeEvent, EdgeRepeat, InputBindings};
 
-use crate::base::{Keybindings, MATRIX_ID_WORD};
+use crate::base::{CompletionMenuAction, Keybindings, MATRIX_ID_WORD};
 use crate::config::Keys;
 use crate::prelude::*;
 
@@ -63,6 +63,24 @@ pub fn setup_keybindings(tunables: &TunableValues) -> Keybindings {
     ]);
     ism.add_mapping(VimMode::Insert, &cwm, &newline);
     ism.add_mapping(VimMode::Insert, &shift_enter, &newline);
+
+    // Pop-up completion menu. See `completion_menu.rs`.
+    let tab = vec![once(&"<Tab>".parse::<TerminalKey>().unwrap())];
+    let stab = vec![once(&"<S-Tab>".parse::<TerminalKey>().unwrap())];
+    let esc = vec![once(&"<Esc>".parse::<TerminalKey>().unwrap())];
+    let menu_next = IambStep::new().actions(vec![CompletionMenuAction::Next.into()]);
+    let menu_prev = IambStep::new().actions(vec![CompletionMenuAction::Previous.into()]);
+
+    for mode in [VimMode::Insert, VimMode::Command] {
+        ism.add_mapping(mode, &tab, &menu_next);
+        ism.add_mapping(mode, &stab, &menu_prev);
+    }
+
+    // <Esc> still leaves Insert mode, but first restores the text if the menu was open.
+    let menu_cancel = IambStep::new()
+        .actions(vec![CompletionMenuAction::Cancel.into()])
+        .goto(VimMode::Normal);
+    ism.add_mapping(VimMode::Insert, &esc, &menu_cancel);
 
     ism
 }
